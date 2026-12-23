@@ -58,6 +58,11 @@ jobs:
           git -C exact checkout FETCH_HEAD
           git -C exact log -1 --format='%H %s'
 
+      - name: Apply Xcode 26 Swift compatibility patch
+        run: |
+          git -C exact apply "$GITHUB_WORKSPACE/.github/patches/exact-sdk-cancel-swift6.patch"
+          git -C exact diff --stat
+
       - name: Add Apple Rust targets
         working-directory: exact
         run: |
