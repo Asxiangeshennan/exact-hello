@@ -14,8 +14,8 @@ concurrency:
 
 jobs:
   apple:
-    # GitHub-hosted Apple silicon runner (arm64) with Xcode 26.
-    runs-on: macos-26
+    # GitHub-hosted Apple silicon runner with Xcode 27 (iOS 27 SDK).
+    runs-on: xcode-27
     timeout-minutes: 180
     env:
       # expo/exact commit this workflow was tested against.

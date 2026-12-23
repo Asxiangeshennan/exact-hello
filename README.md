@@ -2,7 +2,7 @@
 
 This repository is the `hello` app from [expo/exact](https://github.com/expo/exact)
 plus a GitHub Actions workflow that builds it for **iOS** and **macOS** on a
-GitHub-hosted Apple silicon macOS runner (`macos-26`, Xcode 26).
+GitHub-hosted Apple silicon macOS runner (`xcode-27`, Xcode 27 SDK).
 
 No Mac is needed locally: push a change (or run the workflow manually from the
 Actions tab) and download the artifacts when the run finishes.
