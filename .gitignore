@@ -1,0 +1,6 @@
+.exact/
+dist/
+app.plan
+target/
+node_modules/
+.DS_Store

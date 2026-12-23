@@ -1,0 +1,121 @@
+name: Build Apple (iOS + macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apple:
+    # GitHub-hosted Apple silicon runner (arm64) with Xcode 26.
+    runs-on: macos-26
+    timeout-minutes: 180
+    env:
+      # expo/exact commit this workflow was tested against.
+      EXACT_REF: 0828c546cb1f12c3b091d8ed36f7f6476ee5a543
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          git --version
+          rustup --version || true
+          bun --version || true
+
+      - name: Install Rust if missing
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Install Bun if missing
+        run: |
+          if ! command -v bun >/dev/null 2>&1; then
+            curl -fsSL https://bun.sh/install | bash
+          fi
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+
+      - name: Clone Exact at pinned commit
+        run: |
+          git init exact
+          git -C exact remote add origin https://github.com/expo/exact.git
+          git -C exact fetch --depth 1 origin "$EXACT_REF"
+          git -C exact checkout FETCH_HEAD
+          git -C exact log -1 --format='%H %s'
+
+      - name: Add Apple Rust targets
+        working-directory: exact
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup show
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+
+      - name: Install JS dependencies
+        working-directory: exact
+        run: |
+          export PATH="$HOME/.bun/bin:$PATH"
+          bun install --frozen-lockfile
+
+      - name: Install exact CLI
+        working-directory: exact
+        run: |
+          export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"
+          cargo install --locked --path cli
+          exact --version
+
+      - name: Setup and platform checks
+        run: |
+          export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"
+          exact setup --check
+          exact check ios
+          exact check macos
+
+      - name: Build iOS device host pack
+        working-directory: exact
+        run: |
+          export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"
+          cargo run --locked --release -p exact-apple-tool -- pack-dev-device "$GITHUB_WORKSPACE/ios-host-device"
+          ls -la "$GITHUB_WORKSPACE/ios-host-device" | head -30
+
+      - name: Build iOS IPA (unsigned, app-drop profile)
+        run: |
+          export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"
+          exact build ios --profile app-drop --unsigned --host-pack "$GITHUB_WORKSPACE/ios-host-device"
+          ls -la .exact/build/ios/device/
+
+      - name: Build macOS app
+        run: |
+          export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"
+          exact build macos
+          ls -la .exact/build/macos/
+          app="$(ls -d .exact/build/macos/*.app | head -1)"
+          name="$(basename "$app" .app)"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/$name-macos.zip"
+          echo "MACOS_ZIP=$RUNNER_TEMP/$name-macos.zip" >> "$GITHUB_ENV"
+
+      - name: Upload iOS IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-ipa
+          path: .exact/build/ios/device/*.ipa
+          if-no-files-found: error
+
+      - name: Upload macOS app
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-app
+          path: ${{ env.MACOS_ZIP }}
+          if-no-files-found: error
