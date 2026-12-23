@@ -14,12 +14,14 @@ concurrency:
 
 jobs:
   apple:
-    # GitHub-hosted Apple silicon runner with Xcode 27 (iOS 27 SDK).
-    runs-on: xcode-27
+    # GitHub-hosted Apple silicon runner with Xcode 26.6 (iOS 26.5 SDK).
+    runs-on: macos-26
     timeout-minutes: 180
     env:
-      # expo/exact commit this workflow was tested against.
-      EXACT_REF: 0828c546cb1f12c3b091d8ed36f7f6476ee5a543
+      # expo/exact commit this workflow is tested against (2026-12-15: last
+      # revision whose Apple sources still build with the Xcode 26 SDK; main
+      # after 2026-12-18 requires Xcode 27 / iOS 27 SDK).
+      EXACT_REF: fa8b8f3f3a0356ef5d40a0ae866ff1d6d6a46965
       DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
