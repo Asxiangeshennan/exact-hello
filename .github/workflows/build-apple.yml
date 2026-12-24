@@ -22,6 +22,11 @@ jobs:
       # revision whose Apple sources still build with the Xcode 26 SDK; main
       # after 2026-12-18 requires Xcode 27 / iOS 27 SDK).
       EXACT_REF: fa8b8f3f3a0356ef5d40a0ae866ff1d6d6a46965
+      # Keep the Exact clone and the iOS host pack OUTSIDE the app directory:
+      # otherwise Exact classifies their Swift/Rust sources as app-owned native
+      # sources and refuses to stamp the app onto the prebuilt iOS host.
+      EXACT_DIR: ${{ github.workspace }}/../exact
+      IOS_HOST_PACK: ${{ github.workspace }}/../ios-host-device
       DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
@@ -35,6 +40,8 @@ jobs:
           git --version
           rustup --version || true
           bun --version || true
+          echo "workspace=$GITHUB_WORKSPACE"
+          echo "exact dir=$EXACT_DIR"
 
       - name: Install Rust if missing
         run: |
@@ -50,34 +57,34 @@ jobs:
           fi
           echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
 
-      - name: Clone Exact at pinned commit
+      - name: Clone Exact at pinned commit (outside the app directory)
         run: |
-          git init exact
-          git -C exact remote add origin https://github.com/expo/exact.git
-          git -C exact fetch --depth 1 origin "$EXACT_REF"
-          git -C exact checkout FETCH_HEAD
-          git -C exact log -1 --format='%H %s'
+          git init "$EXACT_DIR"
+          git -C "$EXACT_DIR" remote add origin https://github.com/expo/exact.git
+          git -C "$EXACT_DIR" fetch --depth 1 origin "$EXACT_REF"
+          git -C "$EXACT_DIR" checkout FETCH_HEAD
+          git -C "$EXACT_DIR" log -1 --format='%H %s'
 
       - name: Apply Xcode 26 Swift compatibility patch
         run: |
-          git -C exact apply "$GITHUB_WORKSPACE/.github/patches/exact-sdk-cancel-swift6.patch"
-          git -C exact diff --stat
+          git -C "$EXACT_DIR" apply "$GITHUB_WORKSPACE/.github/patches/exact-sdk-cancel-swift6.patch"
+          git -C "$EXACT_DIR" diff --stat
 
       - name: Add Apple Rust targets
-        working-directory: exact
+        working-directory: ${{ github.workspace }}/../exact
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           rustup show
           rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 
       - name: Install JS dependencies
-        working-directory: exact
+        working-directory: ${{ github.workspace }}/../exact
         run: |
           export PATH="$HOME/.bun/bin:$PATH"
           bun install --frozen-lockfile
 
       - name: Install exact CLI
-        working-directory: exact
+        working-directory: ${{ github.workspace }}/../exact
         run: |
           export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"
           cargo install --locked --path cli
@@ -91,16 +98,16 @@ jobs:
           exact check macos
 
       - name: Build iOS device host pack
-        working-directory: exact
+        working-directory: ${{ github.workspace }}/../exact
         run: |
           export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"
-          cargo run --locked --release -p exact-apple-tool -- pack-dev-device "$GITHUB_WORKSPACE/ios-host-device"
-          ls -la "$GITHUB_WORKSPACE/ios-host-device" | head -30
+          cargo run --locked --release -p exact-apple-tool -- pack-dev-device "$IOS_HOST_PACK"
+          ls -la "$IOS_HOST_PACK" | head -30
 
       - name: Build iOS IPA (unsigned, app-drop profile)
         run: |
           export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"
-          exact build ios --profile app-drop --unsigned --host-pack "$GITHUB_WORKSPACE/ios-host-device"
+          exact build ios --profile app-drop --unsigned --host-pack "$IOS_HOST_PACK"
           ls -la .exact/build/ios/device/
 
       - name: Build macOS app
