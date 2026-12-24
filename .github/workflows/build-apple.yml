@@ -18,10 +18,11 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 180
     env:
-      # expo/exact commit this workflow is tested against (2026-12-15: last
-      # revision whose Apple sources still build with the Xcode 26 SDK; main
-      # after 2026-12-18 requires Xcode 27 / iOS 27 SDK).
-      EXACT_REF: fa8b8f3f3a0356ef5d40a0ae866ff1d6d6a46965
+      # expo/exact commit this workflow is tested against (2026-12-15 19:11
+      # PST: builds with the Xcode 26 SDK, still uses the older-SDK fold stub,
+      # and includes the AppKit Input.swift fix; main after 2026-12-18
+      # requires Xcode 27 / iOS 27 SDK).
+      EXACT_REF: 1b5e2bacd2119775da6ecf3615df05875bb84d34
       # Keep the Exact clone and the iOS host pack OUTSIDE the app directory:
       # otherwise Exact classifies their Swift/Rust sources as app-owned native
       # sources and refuses to stamp the app onto the prebuilt iOS host.
@@ -121,6 +122,7 @@ jobs:
           echo "MACOS_ZIP=$RUNNER_TEMP/$name-macos.zip" >> "$GITHUB_ENV"
 
       - name: Upload iOS IPA
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: ios-ipa
@@ -128,6 +130,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload macOS app
+        if: always() && env.MACOS_ZIP != ''
         uses: actions/upload-artifact@v7
         with:
           name: macos-app

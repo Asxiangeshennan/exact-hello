@@ -29,8 +29,8 @@ workflow — see <https://exact.expo.dev/docs/modules/build-for-a-phone>.
 ## Pinned Exact revision
 
 `EXACT_REF` in `.github/workflows/build-apple.yml` pins the expo/exact commit
-used to build the CLI and the Apple host pack. It is the 2026-12-15 revision:
-newer `main` requires the Xcode 27 / iOS 27 SDK, which the standard
+used to build the CLI and the Apple host pack. It is the 2026-12-15 19:11 PST
+revision: newer `main` requires the Xcode 27 / iOS 27 SDK, which the standard
 `macos-26` runner does not provide yet. The workflow then applies
 `.github/patches/exact-sdk-cancel-swift6.patch` (the Dec 21 upstream fix for a
 Swift 6 data-race error that Xcode 26 reports). Update the pin and patches when
